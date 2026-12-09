@@ -1,5 +1,19 @@
 import random
 
+# Validating the player's attack choice
+def escolher_ataque():
+    while True:
+        try:
+            escolha = int(input("Ataque: "))
+
+            if escolha == 1 or escolha == 2:
+                return escolha
+
+            print("Escolha inválida! Escolhe 1 ou 2.")
+
+        except ValueError:
+            print("Introduz um número válido!")
+
 #Attack logic funtion for the battles
 def atacar(pokemon, escolha):
     if escolha == 1:
@@ -29,8 +43,8 @@ def iniciar_batalha(jogador1, jogador2):
             print("1 -", jogador1[2])
             print("2 -", jogador1[4])
 
-            escolha = int(input("Ataque: "))
-            hp2 -= atacar(jogador1, escolha)
+            escolha = escolher_ataque()
+            hp2 = max(0, hp2 - atacar(jogador1, escolha))
             turno = 2
 
         else:
@@ -39,7 +53,7 @@ def iniciar_batalha(jogador1, jogador2):
             print("2 -", jogador2[4])
 
             escolha = int(input("Ataque: "))
-            hp1 -= atacar(jogador2, escolha)
+            hp1 = max(0, hp1 - atacar(jogador2, escolha))
             turno = 1
 
     if hp1 > 0:

@@ -6,3 +6,4 @@ Geodude;Rock;Rock Throw;9;Rock Slide;28;75;130
 Eevee;Normal;Quick Attack;14;Swift;35;60;90
 Carlos;Exhausted;Sleep;10;Rizz;30;100;86
 
+nirey;normal;dash;20;thunddar;50;70;120
