@@ -1,7 +1,7 @@
 import pyinputplus as pyip
 
 #adding a new pokemon to the list
-# Adding a new pokemon to the list
+
 def adicionar_pokemon(nome, tipo, ataque1, dano1,ataque2, dano2, precisao, hp):
 
     with open("pokemons.txt", "a") as ficheiro:
