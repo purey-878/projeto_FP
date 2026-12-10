@@ -1,8 +1,40 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from uuid import uuid4
 
-from pokemon import listar_pokemons, adicionar_pokemon
+from PIL import Image, ImageChops, ImageDraw, ImageOps, ImageTk
+
+from pokemon import PASTA_PROJETO, listar_pokemons, adicionar_pokemon
 from battle import atacar
+
+
+def carregar_foto(pokemon, tamanho, master, circular=False):
+    imagem = None
+    if len(pokemon) > 8 and pokemon[8]:
+        try:
+            with Image.open(PASTA_PROJETO / pokemon[8]) as ficheiro:
+                imagem = ImageOps.exif_transpose(ficheiro).convert("RGBA")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            pass
+
+    if not circular:
+        if imagem is None:
+            return None
+        imagem.thumbnail((tamanho, tamanho), Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(imagem, master=master)
+
+    dimensoes = (tamanho, tamanho)
+    if imagem is None:
+        imagem = Image.new("RGBA", dimensoes, "#405474")
+    else:
+        imagem = ImageOps.fit(imagem, dimensoes, Image.Resampling.LANCZOS)
+
+    mascara = Image.new("L", (tamanho * 4, tamanho * 4))
+    ImageDraw.Draw(mascara).ellipse((0, 0, tamanho * 4 - 1, tamanho * 4 - 1), fill=255)
+    mascara = mascara.resize(dimensoes, Image.Resampling.LANCZOS)
+    imagem.putalpha(ImageChops.multiply(imagem.getchannel("A"), mascara))
+    return ImageTk.PhotoImage(imagem, master=master)
 
 
 # Displaying all available pokemons
@@ -11,7 +43,7 @@ def mostrar_pokemons():
 
     lista = tk.Toplevel(janela)
     lista.title("Lista de Pokémon")
-    lista.geometry("500x400")
+    lista.geometry("550x500")
     lista.configure(bg="#202c46")
 
     tk.Label(
@@ -22,41 +54,51 @@ def mostrar_pokemons():
         bg="#202c46"
     ).pack(pady=20)
 
-    tabela = ttk.Treeview(
-        lista,
-        columns=("nome", "tipo", "hp"),
-        show="headings"
-    )
-
-    tabela.heading("nome", text="Nome")
-    tabela.heading("tipo", text="Tipo")
-    tabela.heading("hp", text="HP")
-
-    tabela.column("nome", width=150)
-    tabela.column("tipo", width=150)
-    tabela.column("hp", width=80)
-
-    for pokemon in pokemons:
-        tabela.insert("", "end", values=(
-            pokemon[0],
-            pokemon[1],
-            pokemon[7]
-        ))
-
-    tabela.pack(pady=10)
-
     tk.Button(
         lista,
         text="Voltar",
         width=15,
         command=lista.destroy
-    ).pack(pady=10)
+    ).pack(side="bottom", pady=10)
+
+    painel = tk.Frame(lista, bg="#202c46")
+    painel.pack(fill="both", expand=True, padx=20, pady=10)
+
+    estilo = ttk.Style(lista)
+    estilo.configure("Pokemon.Treeview", rowheight=58)
+    tabela = ttk.Treeview(
+        painel, columns=("nome", "tipo", "hp"), style="Pokemon.Treeview"
+    )
+    barra = ttk.Scrollbar(painel, orient="vertical", command=tabela.yview)
+    tabela.configure(yscrollcommand=barra.set)
+    barra.pack(side="right", fill="y")
+    tabela.pack(side="left", fill="both", expand=True)
+
+    tabela.heading("#0", text="Imagem")
+    tabela.heading("nome", text="Nome")
+    tabela.heading("tipo", text="Tipo")
+    tabela.heading("hp", text="HP")
+
+    tabela.column("#0", width=85, minwidth=85, stretch=False, anchor="center")
+    tabela.column("nome", width=150)
+    tabela.column("tipo", width=150)
+    tabela.column("hp", width=80)
+
+    tabela.fotos = []
+    for pokemon in pokemons:
+        linha = tabela.insert("", "end", values=(pokemon[0], pokemon[1], pokemon[7]))
+        foto = carregar_foto(pokemon, 48, tabela)
+        if foto is None:
+            tabela.item(linha, text="—")
+        else:
+            tabela.item(linha, image=foto)
+            tabela.fotos.append(foto)
 
 # Interface for adding a new pokemon
 def menu_adicionar():
     adicionar = tk.Toplevel(janela)
     adicionar.title("Adicionar Pokémon")
-    adicionar.geometry("500x560")
+    adicionar.geometry("500x600")
     adicionar.configure(bg="#202c46")
 
     tk.Label(
@@ -95,6 +137,46 @@ def menu_adicionar():
         entrada.grid(row=i, column=1, padx=10, pady=8)
 
         entradas.append(entrada)
+
+    imagem_escolhida = None
+    nome_imagem = tk.StringVar(adicionar, value="Nenhuma imagem selecionada")
+
+    def escolher_imagem():
+        nonlocal imagem_escolhida
+        caminho = filedialog.askopenfilename(
+            parent=adicionar,
+            title="Escolher imagem do Pokémon",
+            filetypes=[
+                ("Imagens", ("*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp")),
+                ("Todos os ficheiros", "*")
+            ]
+        )
+        if not caminho:
+            return
+
+        try:
+            with Image.open(caminho, formats=("PNG", "JPEG", "GIF", "WEBP")) as ficheiro:
+                imagem = ImageOps.exif_transpose(ficheiro).convert("RGBA")
+                imagem.thumbnail((512, 512), Image.Resampling.LANCZOS)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            messagebox.showerror(
+                "Erro", "Escolhe uma imagem PNG, JPEG, GIF ou WebP válida.",
+                parent=adicionar
+            )
+            return
+
+        imagem_escolhida = imagem
+        nome_imagem.set(Path(caminho).name)
+
+    tk.Label(
+        formulario, text="Imagem (opcional)", fg="white", bg="#202c46"
+    ).grid(row=len(campos), column=0, padx=10, pady=8, sticky="w")
+    tk.Button(
+        formulario, text="Escolher imagem…", command=escolher_imagem
+    ).grid(row=len(campos), column=1, padx=10, pady=8)
+    tk.Label(
+        formulario, textvariable=nome_imagem, fg="white", bg="#202c46", wraplength=230
+    ).grid(row=len(campos) + 1, column=1, padx=10)
 
     # Saving and validating the pokemon
     def guardar():
@@ -138,14 +220,35 @@ def menu_adicionar():
             )
             return
 
-        adicionar_pokemon(
-            dados[0], dados[1], dados[2], dano1,
-            dados[4], dano2, precisao, hp
-        )
+        caminho_relativo = ""
+        caminho_imagem = None
+        try:
+            if imagem_escolhida is not None:
+                caminho_relativo = f"imagens/{uuid4().hex}.png"
+                caminho_imagem = PASTA_PROJETO / caminho_relativo
+                caminho_imagem.parent.mkdir(exist_ok=True)
+                imagem_escolhida.save(caminho_imagem)
+
+            adicionar_pokemon(
+                dados[0], dados[1], dados[2], dano1,
+                dados[4], dano2, precisao, hp, caminho_relativo
+            )
+        except OSError:
+            if caminho_imagem is not None:
+                try:
+                    caminho_imagem.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            messagebox.showerror(
+                "Erro", "Não foi possível guardar o Pokémon.",
+                parent=adicionar
+            )
+            return
 
         messagebox.showinfo(
             "Sucesso",
-            "Pokémon adicionado com sucesso!"
+            "Pokémon adicionado com sucesso!",
+            parent=adicionar
         )
 
         adicionar.destroy()
@@ -247,7 +350,7 @@ def menu_jogar():
 def menu_batalha(pokemon1, pokemon2):
     batalha = tk.Toplevel(janela)
     batalha.title("Pokémon Battle Arena")
-    batalha.geometry("650x500")
+    batalha.geometry("650x590")
     batalha.configure(bg="#202c46")
 
     hp1 = int(pokemon1[7])
@@ -337,6 +440,41 @@ def menu_batalha(pokemon1, pokemon2):
     )
     label_hp2.pack()
 
+    retratos = []
+    tamanho_retrato = 112
+    for barra, pokemon in ((barra1, pokemon1), (barra2, pokemon2)):
+        moldura = tk.Frame(
+            barra.master, width=tamanho_retrato + 8, height=tamanho_retrato,
+            bg="#202c46"
+        )
+        moldura.pack(before=barra, pady=(8, 0))
+        foto = carregar_foto(pokemon, tamanho_retrato, moldura, circular=True)
+        retrato = tk.Label(moldura, image=foto, bg="#202c46", bd=0)
+        retrato.foto = foto
+        retrato.place(relx=0.5, rely=0.5, anchor="center")
+        retratos.append(retrato)
+
+    animacoes = {}
+    deslocamentos = (3, -3, 2, -2, 1, 0)
+    intervalo_animacao = 30
+
+    def tremer_retrato(retrato):
+        if retrato in animacoes:
+            janela.after_cancel(animacoes.pop(retrato))
+
+        def animar(indice):
+            if not retrato.winfo_exists():
+                animacoes.pop(retrato, None)
+                return
+
+            retrato.place_configure(x=deslocamentos[indice])
+            if indice + 1 < len(deslocamentos):
+                animacoes[retrato] = janela.after(intervalo_animacao, animar, indice + 1)
+            else:
+                animacoes.pop(retrato, None)
+
+        animar(0)
+
     # Battle messages
     mensagem = tk.Label(
         batalha,
@@ -393,6 +531,8 @@ def menu_batalha(pokemon1, pokemon2):
                 text=f"{pokemon_atual[0]} utilizou {nome_ataque}!\n"
                      f"Causou {dano} de dano!"
             )
+            if dano > 0:
+                tremer_retrato(retratos[turno - 1])
 
         # Updating health bars
         barra1.config(value=hp1)
@@ -448,11 +588,15 @@ def menu_batalha(pokemon1, pokemon2):
             text=f"Jogador {vencedor} venceu!"
         )
 
-        messagebox.showinfo(
-            "Fim da batalha",
-            f"Jogador {vencedor} venceu!",
-            parent=batalha
-        )
+        def mostrar_vencedor():
+            if batalha.winfo_exists():
+                messagebox.showinfo(
+                    "Fim da batalha",
+                    f"Jogador {vencedor} venceu!",
+                    parent=batalha
+                )
+
+        janela.after(len(deslocamentos) * intervalo_animacao, mostrar_vencedor)
 
     # Attack buttons
     ataques = tk.Frame(batalha, bg="#202c46")

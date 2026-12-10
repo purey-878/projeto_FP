@@ -1,16 +1,21 @@
-import pyinputplus as pyip
+from pathlib import Path
+
+
+PASTA_PROJETO = Path(__file__).resolve().parent
+FICHEIRO_POKEMONS = PASTA_PROJETO / "pokemons.txt"
 
 #adding a new pokemon to the list
 
-def adicionar_pokemon(nome, tipo, ataque1, dano1,ataque2, dano2, precisao, hp):
+def adicionar_pokemon(nome, tipo, ataque1, dano1, ataque2, dano2, precisao, hp, imagem=""):
 
-    with open("pokemons.txt", "a") as ficheiro:
-        ficheiro.write(f"{nome};{tipo};{ataque1};{dano1};{ataque2};{dano2};{precisao};{hp}\n")
+    dados = (nome, tipo, ataque1, dano1, ataque2, dano2, precisao, hp, imagem)
+    with FICHEIRO_POKEMONS.open("a", encoding="utf-8") as ficheiro:
+        ficheiro.write(";".join(map(str, dados)) + "\n")
 #listing all pokemons in the list
 def listar_pokemons():
     pokemons = []
 
-    with open("pokemons.txt", "r") as ficheiro:
+    with FICHEIRO_POKEMONS.open(encoding="utf-8") as ficheiro:
         for linha in ficheiro:
             if linha.strip():
                 dados = linha.strip().split(";")

@@ -1,10 +1,11 @@
-Pikachu;Electric;Quick Attack;15;Thunderbolt;40;50;80
-Charmander;Fire;Scratch;12;Ember;30;70;100
-Bulbasaur;Grass;Tackle;10;Vine Whip;25;80;120
-Squirtle;Water;Tackle;12;Water Gun;32;65;105
-Geodude;Rock;Rock Throw;9;Rock Slide;28;75;130
-Eevee;Normal;Quick Attack;14;Swift;35;60;90
-Carlos;Exhausted;Sleep;10;Rizz;30;100;86
+Pikachu;Electric;Quick Attack;15;Thunderbolt;40;50;80;imagens/pikachu.png
+Charmander;Fire;Scratch;12;Ember;30;70;100;imagens/charmander.png
+Bulbasaur;Grass;Tackle;10;Vine Whip;25;80;120;imagens/bulbasaur.png
+Squirtle;Water;Tackle;12;Water Gun;32;65;105;imagens/squirtle.png
+Geodude;Rock;Rock Throw;9;Rock Slide;28;75;130;imagens/geodude.png
+Eevee;Normal;Quick Attack;14;Swift;35;60;90;imagens/eevee.png
+Carlos;Exhausted;Sleep;10;Rizz;30;100;86;
 
-nirey;normal;dash;20;thunddar;50;70;120
-danielson;danger;foco;34;working;56;80;200
+nirey;normal;dash;20;thunddar;50;70;120;
+danielson;danger;foco;34;working;56;80;200;
+e;fr;45;45;45;45;45;45;imagens/a47e66d02375458a825d9a4f4919338b.png
