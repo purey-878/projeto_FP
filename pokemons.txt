@@ -9,3 +9,4 @@ Carlos;Exhausted;Sleep;10;Rizz;30;100;86;
 nirey;normal;dash;20;thunddar;50;70;120;
 danielson;danger;foco;34;working;56;80;200;
 e;fr;45;45;45;45;45;45;imagens/a47e66d02375458a825d9a4f4919338b.png
+ge;erg;34;34;34;34;34;43;imagens/8b94bda2562b4525b60aa8930f3f042f.png

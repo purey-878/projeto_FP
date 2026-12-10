@@ -1,40 +1,96 @@
+import subprocess
+import sys
 import tkinter as tk
+from math import ceil, sqrt
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from tkinter import filedialog, messagebox, ttk
 from uuid import uuid4
-
-from PIL import Image, ImageChops, ImageDraw, ImageOps, ImageTk
 
 from pokemon import PASTA_PROJETO, listar_pokemons, adicionar_pokemon
 from battle import atacar
 
 
+FORMATOS_MAC = (".jpg", ".jpeg", ".webp")
+
+
+def abrir_foto(caminho, master):
+    if sys.platform == "darwin" and caminho.suffix.lower() in FORMATOS_MAC:
+        # macOS can convert JPEG and WebP to a format Tkinter can read.
+        with TemporaryDirectory() as pasta:
+            png = Path(pasta) / "foto.png"
+            subprocess.run(
+                ["/usr/bin/sips", "-s", "format", "png", "-Z", "512",
+                 str(caminho.resolve()), "--out", str(png)],
+                check=True, capture_output=True
+            )
+            return tk.PhotoImage(master=master, file=str(png))
+
+    return tk.PhotoImage(master=master, file=str(caminho))
+
+
+def copiar_foto(origem, destino, area, posicao):
+    # Tk 8.6 supports copying regions through the photo command.
+    destino.tk.call(
+        destino, "copy", origem, "-from", *area, "-to", *posicao
+    )
+
+
+def redimensionar_foto(foto, largura, altura, master):
+    largura_original, altura_original = foto.width(), foto.height()
+    if largura == largura_original and altura == altura_original:
+        return foto
+
+    # Copy columns, then rows, to resize while preserving transparency.
+    colunas = tk.PhotoImage(master=master, width=largura, height=altura_original)
+    for x in range(largura):
+        origem = int((x + 0.5) * largura_original / largura)
+        copiar_foto(foto, colunas, (origem, 0, origem + 1, altura_original), (x, 0))
+
+    resultado = tk.PhotoImage(master=master, width=largura, height=altura)
+    for y in range(altura):
+        origem = int((y + 0.5) * altura_original / altura)
+        copiar_foto(colunas, resultado, (0, origem, largura, origem + 1), (0, y))
+    return resultado
+
+
+def miniatura(foto, tamanho, master):
+    escala = min(1, tamanho / max(foto.width(), foto.height()))
+    largura = max(1, round(foto.width() * escala))
+    altura = max(1, round(foto.height() * escala))
+    return redimensionar_foto(foto, largura, altura, master)
+
+
 def carregar_foto(pokemon, tamanho, master, circular=False):
-    imagem = None
+    foto = None
     if len(pokemon) > 8 and pokemon[8]:
         try:
-            with Image.open(PASTA_PROJETO / pokemon[8]) as ficheiro:
-                imagem = ImageOps.exif_transpose(ficheiro).convert("RGBA")
-        except (OSError, ValueError, Image.DecompressionBombError):
+            foto = abrir_foto(PASTA_PROJETO / pokemon[8], master)
+        except (OSError, tk.TclError, subprocess.CalledProcessError):
             pass
 
     if not circular:
-        if imagem is None:
-            return None
-        imagem.thumbnail((tamanho, tamanho), Image.Resampling.LANCZOS)
-        return ImageTk.PhotoImage(imagem, master=master)
+        return miniatura(foto, tamanho, master) if foto is not None else None
 
-    dimensoes = (tamanho, tamanho)
-    if imagem is None:
-        imagem = Image.new("RGBA", dimensoes, "#405474")
-    else:
-        imagem = ImageOps.fit(imagem, dimensoes, Image.Resampling.LANCZOS)
+    if foto is not None:
+        lado = min(foto.width(), foto.height())
+        x = (foto.width() - lado) // 2
+        y = (foto.height() - lado) // 2
+        quadrado = tk.PhotoImage(master=master, width=lado, height=lado)
+        copiar_foto(foto, quadrado, (x, y, x + lado, y + lado), (0, 0))
+        foto = redimensionar_foto(quadrado, tamanho, tamanho, master)
 
-    mascara = Image.new("L", (tamanho * 4, tamanho * 4))
-    ImageDraw.Draw(mascara).ellipse((0, 0, tamanho * 4 - 1, tamanho * 4 - 1), fill=255)
-    mascara = mascara.resize(dimensoes, Image.Resampling.LANCZOS)
-    imagem.putalpha(ImageChops.multiply(imagem.getchannel("A"), mascara))
-    return ImageTk.PhotoImage(imagem, master=master)
+    circulo = tk.PhotoImage(master=master, width=tamanho, height=tamanho)
+    raio = tamanho / 2
+    for y in range(tamanho):
+        meia_largura = sqrt(raio**2 - (y + 0.5 - raio)**2)
+        inicio = ceil(raio - meia_largura - 0.5)
+        fim = tamanho - inicio
+        if foto is None:
+            circulo.put("#405474", to=(inicio, y, fim, y + 1))
+        else:
+            copiar_foto(foto, circulo, (inicio, y, fim, y + 1), (inicio, y))
+    return circulo
 
 
 # Displaying all available pokemons
@@ -140,27 +196,28 @@ def menu_adicionar():
 
     imagem_escolhida = None
     nome_imagem = tk.StringVar(adicionar, value="Nenhuma imagem selecionada")
+    extensoes = (".png", ".gif")
+    formatos = "PNG ou GIF"
+    if sys.platform == "darwin":
+        extensoes += FORMATOS_MAC
+        formatos = "PNG, GIF, JPEG ou WebP"
 
     def escolher_imagem():
         nonlocal imagem_escolhida
         caminho = filedialog.askopenfilename(
             parent=adicionar,
             title="Escolher imagem do Pokémon",
-            filetypes=[
-                ("Imagens", ("*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp")),
-                ("Todos os ficheiros", "*")
-            ]
+            filetypes=[("Imagens", tuple(f"*{extensao}" for extensao in extensoes))]
         )
         if not caminho:
             return
 
         try:
-            with Image.open(caminho, formats=("PNG", "JPEG", "GIF", "WEBP")) as ficheiro:
-                imagem = ImageOps.exif_transpose(ficheiro).convert("RGBA")
-                imagem.thumbnail((512, 512), Image.Resampling.LANCZOS)
-        except (OSError, ValueError, Image.DecompressionBombError):
+            imagem = abrir_foto(Path(caminho), adicionar)
+            imagem = miniatura(imagem, 512, adicionar)
+        except (OSError, tk.TclError, subprocess.CalledProcessError):
             messagebox.showerror(
-                "Erro", "Escolhe uma imagem PNG, JPEG, GIF ou WebP válida.",
+                "Erro", f"Escolhe uma imagem válida nos formatos {formatos}.",
                 parent=adicionar
             )
             return
@@ -227,13 +284,13 @@ def menu_adicionar():
                 caminho_relativo = f"imagens/{uuid4().hex}.png"
                 caminho_imagem = PASTA_PROJETO / caminho_relativo
                 caminho_imagem.parent.mkdir(exist_ok=True)
-                imagem_escolhida.save(caminho_imagem)
+                imagem_escolhida.write(str(caminho_imagem), format="png")
 
             adicionar_pokemon(
                 dados[0], dados[1], dados[2], dano1,
                 dados[4], dano2, precisao, hp, caminho_relativo
             )
-        except OSError:
+        except (OSError, tk.TclError):
             if caminho_imagem is not None:
                 try:
                     caminho_imagem.unlink(missing_ok=True)

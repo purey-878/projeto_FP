@@ -1,5 +1,0 @@
-As imagens escolhidas em «Adicionar Pokémon» são guardadas nesta pasta.
-O caminho de cada imagem é a última coluna de pokemons.txt.
-
-Podes escolher imagens PNG, JPEG, GIF ou WebP. As imagens animadas são
-guardadas como PNG com o primeiro fotograma.
